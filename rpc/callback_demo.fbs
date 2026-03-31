@@ -1,0 +1,13 @@
+namespace cbd;
+
+table ProgressReq {
+  progress:int;
+}
+
+table WorkReq {
+  task_id:int;
+}
+
+table WorkResp {
+  ok:bool;
+}

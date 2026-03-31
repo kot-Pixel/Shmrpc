@@ -1,0 +1,15 @@
+file          = package_decl, { import_decl }, interface_decl ;
+package_decl  = "package", ident, { ".", ident }, ";" ;
+import_decl   = "import_fbs", string_lit, "as", ident, ";" ;
+interface_decl= "interface", ident, "{", { method_decl }, "}" ;
+
+method_decl   = [ "oneway" ], return_type, ident, "(", params, ")", ";" ;
+return_type   = "void" | fb_type ;
+params        = [ param ] ;      (* MVP: exactly one param in sidlc validation *)
+param         = [ direction ], fb_type, ident ;
+direction     = "in" | "out" | "inout" ;   (* MVP currently accepts only "in" *)
+
+fb_type       = ident, ".", ident ;
+ident         = letter, { letter | digit | "_" } ;
+string_lit    = '"', { all_char_except_quote }, '"' ;
+

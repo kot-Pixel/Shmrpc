@@ -1,0 +1,33 @@
+namespace md;
+
+table A {
+  v:int;
+}
+
+table B {
+  v:int;
+}
+
+table C {
+  v:int;
+}
+
+table D {
+  v:int;
+}
+
+table MultiResp {
+  ok:bool;
+}
+
+table IMultiDemoService_Combine_Request {
+  a:A;
+  b:B;
+  c:C;
+}
+
+table IMultiDemoService_Combine_Response {
+  result:MultiResp;
+  c:C;
+  d:D;
+}

@@ -1,0 +1,28 @@
+namespace rpc;
+
+enum RpcMessageType : byte {
+  REQUEST = 0,
+  RESPONSE = 1,
+}
+
+/// Application-level status on RESPONSE. REQUEST messages should use OK.
+enum RpcStatus : byte {
+  OK = 0,
+  UNKNOWN_METHOD = 1,
+  INVALID_REQUEST = 2,
+  HANDLER_ERROR = 3,
+  TRANSPORT_SEND_FAILED = 4,
+  /// Client-side only: no RESPONSE received before deadline (not sent on the wire).
+  CALL_TIMEOUT = 5,
+}
+
+table RpcMessage {
+  type: RpcMessageType;
+  id: uint;
+  method: string;
+  payload: [ubyte];
+  /// Defaults to OK. On RESPONSE, non-OK means failure; see error_message.
+  status: RpcStatus = OK;
+  /// Optional detail when status != OK (UTF-8 text).
+  error_message: string;
+}

@@ -1,0 +1,16 @@
+namespace mysvc;
+
+table PingReq {
+  id:uint;
+  message:string;
+}
+
+table PingResp {
+  ok:bool;
+  message:string;
+}
+
+table NotifyReq {
+  level:ubyte;
+  message:string;
+}

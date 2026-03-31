@@ -1,0 +1,9 @@
+package test.multidemo;
+
+import_fbs "multi_demo.fbs" as md;
+
+channel "shmrpc.test.multi_demo";
+
+interface IMultiDemoService {
+  md.MultiResp Combine(in md.A a, in md.B b, inout md.C c, out md.D d);
+}

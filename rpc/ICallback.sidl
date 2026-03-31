@@ -1,0 +1,9 @@
+package demo.callback_smoke_cb;
+
+import_fbs "callback_demo.fbs" as cbd;
+
+channel "shmrpc.example.callback_smoke";
+
+interface ICallback {
+  oneway void OnProgress(in cbd.ProgressReq req);
+}

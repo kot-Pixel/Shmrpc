@@ -1,0 +1,10 @@
+package demo.echo;
+
+import_fbs "echo.fbs" as echo;
+
+channel "shmrpc.example.echo_smoke";
+
+interface IEchoService {
+  echo.EchoResp Echo(in echo.EchoReq req);
+  oneway void Notify(in echo.NotifyReq req);
+}

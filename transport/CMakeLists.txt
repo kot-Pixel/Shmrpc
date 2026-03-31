@@ -1,0 +1,153 @@
+cmake_minimum_required(VERSION 3.14)
+project(transport VERSION 1.0.0 LANGUAGES C CXX)
+
+option(TRANSPORT_EMBEDDED_IN_SHMRPC "Skip libshmipc (parent merges sources into libShmrpc)" OFF)
+if(TRANSPORT_EMBEDDED_IN_SHMRPC)
+    return()
+endif()
+
+set(CMAKE_CXX_STANDARD 11)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_C_STANDARD 11)
+
+option(TRANSPORT_BUILD_SHARED  "Build as shared library instead of static" OFF)
+option(TRANSPORT_BUILD_EXAMPLES "Build example server/client programs"     ON)
+option(TRANSPORT_ANDROID_MIN_SIZE "Enable extra Android size optimizations" ON)
+
+set(TRANSPORT_SOURCES
+    src/ShmBufferManager.cpp
+    src/ShmProtocolHandler.cpp
+    src/ShmServer.cpp
+    src/ShmServerSession.cpp
+    src/ShmServerSessionManager.cpp
+    src/ShmBenchTester.cpp
+    src/ShmClientSession.cpp
+    src/ShmClient.cpp
+    src/ShareMemoryManager.cpp
+    src/shmipc_api.cpp
+)
+
+if(TRANSPORT_BUILD_SHARED)
+    add_library(shmipc SHARED ${TRANSPORT_SOURCES})
+    # Tell our source files they are being compiled into a DLL/SO so that
+    # SHMIPC_API expands to __declspec(dllexport) / visibility("default").
+    target_compile_definitions(shmipc PRIVATE SHMIPC_BUILDING_DLL)
+else()
+    add_library(shmipc STATIC ${TRANSPORT_SOURCES})
+endif()
+
+target_include_directories(shmipc
+    PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+        $<INSTALL_INTERFACE:include>
+)
+
+if(NOT ANDROID)
+    target_link_libraries(shmipc PUBLIC pthread)
+endif()
+
+set_target_properties(shmipc PROPERTIES
+    VERSION   ${PROJECT_VERSION}
+    SOVERSION ${PROJECT_VERSION_MAJOR}
+    POSITION_INDEPENDENT_CODE ON
+)
+
+# ── Symbol visibility ────────────────────────────────────────────────────────
+# Hide every C++ symbol by default; only SHMIPC_API-marked functions are
+# exported.  This dramatically shrinks the .so export table and prevents
+# accidental ABI leakage from internal C++ classes / STL types.
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(shmipc PRIVATE
+        -fvisibility=hidden
+        -fvisibility-inlines-hidden
+    )
+endif()
+
+# ── Size optimisation for Android ───────────────────────────────────────────
+# -Os  : optimise for code size (vs -O2 for speed)
+# -fno-rtti : drop RTTI tables (safe — we never use dynamic_cast / typeid)
+# -fno-unwind-tables / -fno-asynchronous-unwind-tables : drop unwind info that
+#   the Android linker does not need at runtime (saves ~15-20% on ARM64)
+if(ANDROID)
+    target_compile_options(shmipc PRIVATE
+        -Os
+        -g0
+        -ffunction-sections
+        -fdata-sections
+        -fno-rtti
+        -fno-unwind-tables
+        -fno-asynchronous-unwind-tables
+    )
+    if(TRANSPORT_BUILD_SHARED)
+        # Remove unreferenced sections at link time
+        target_link_options(shmipc PRIVATE
+            -Wl,--gc-sections
+            -Wl,--strip-all
+        )
+    endif()
+
+    # Optional extra size pass for static-library workflows.
+    # Note: --gc-sections is effective at final executable link time.
+    if(TRANSPORT_ANDROID_MIN_SIZE AND NOT TRANSPORT_BUILD_SHARED)
+        target_compile_options(shmipc PRIVATE
+            $<$<CONFIG:Release>:-Oz>
+            $<$<CONFIG:MinSizeRel>:-Oz>
+        )
+    endif()
+endif()
+
+if(TRANSPORT_BUILD_EXAMPLES)
+    add_executable(shmipc_server examples/server_main.c)
+    target_link_libraries(shmipc_server PRIVATE shmipc)
+
+    add_executable(shmipc_client examples/client_main.c)
+    target_link_libraries(shmipc_client PRIVATE shmipc)
+endif()
+
+option(TRANSPORT_BUILD_TESTS "Build benchmark / integration tests" ON)
+# Tests link pthread on Linux desktop; Android Bionic includes pthread — no -lpthread.
+function(transport_add_test name src)
+    add_executable(${name} tests/${src})
+    target_link_libraries(${name} PRIVATE shmipc)
+    if(NOT ANDROID)
+        target_link_libraries(${name} PRIVATE pthread)
+    endif()
+endfunction()
+
+if(TRANSPORT_BUILD_TESTS)
+    transport_add_test(shmipc_test1_s2c   test1_s2c.c)
+    transport_add_test(shmipc_test2_c2s   test2_c2s.c)
+    transport_add_test(shmipc_test3_duplex test3_duplex.c)
+    transport_add_test(shmipc_test4_zc    test4_zc.c)
+    transport_add_test(shmipc_test5_latency test5_latency.c)
+    transport_add_test(shmipc_test7_dispatch test7_dispatch.c)
+endif()
+
+# ---------------------------------------------------------------
+#  Install rules
+#  cmake --install <builddir> --prefix <destdir>
+#
+#  Callers can control the library sub-directory via the standard
+#  CMake variable CMAKE_INSTALL_LIBDIR (default: "lib").
+#  The install.sh script passes -DCMAKE_INSTALL_LIBDIR=lib/<arch>
+#  so each architecture lands in its own sub-directory.
+#
+#  Public C API headers only (shmipc.h + ShmConfig.h).
+#  Internal C++ headers are implementation details and are not
+#  installed — consumers only need the C API.
+# ---------------------------------------------------------------
+include(GNUInstallDirs)   # defines CMAKE_INSTALL_LIBDIR etc.
+
+install(TARGETS shmipc
+    ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"   COMPONENT lib
+    LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}"   COMPONENT lib
+    RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"   COMPONENT lib
+)
+
+install(FILES
+    include/shmipc/shmipc.h
+    include/shmipc/ShmConfig.h
+    DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/shmipc"
+    COMPONENT   headers
+)

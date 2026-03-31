@@ -1,0 +1,8 @@
+package test.myservice;
+
+import_fbs "my_service.fbs" as mysvc;
+
+interface IMyService {
+  mysvc.PingResp Ping(in mysvc.PingReq req);
+  oneway void Notify(in mysvc.NotifyReq req);
+}

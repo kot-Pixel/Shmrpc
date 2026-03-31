@@ -1,0 +1,16 @@
+namespace echo;
+
+table EchoReq {
+  id:uint;
+  message:string;
+}
+
+table EchoResp {
+  ok:bool;
+  message:string;
+}
+
+table NotifyReq {
+  level:ubyte;
+  text:string;
+}
